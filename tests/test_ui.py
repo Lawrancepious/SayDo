@@ -1,6 +1,7 @@
 """Smoke tests: every view of the Streamlit app renders against seeded data."""
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from agents.graph import run_company
@@ -12,38 +13,49 @@ from tests.test_pipeline import fake_llm
 def app(seeded, monkeypatch):
     run_company(seeded, fake_llm(), "ABC")
     monkeypatch.setattr(Store, "from_settings", classmethod(lambda cls, settings=None: seeded))
+    st.cache_data.clear()  # the app caches per process; each test has its own database
+    st.cache_resource.clear()
     return AppTest.from_file("../ui/app.py", default_timeout=30)
+
+
+def page_text(at) -> str:
+    return " ".join(m.value for m in at.markdown)
 
 
 def test_leaderboard(app):
     at = app.run()
     assert not at.exception
-    assert at.title[0].value.endswith("SayDo")
-    assert at.dataframe[0].value["Symbol"].tolist() == ["ABC"]
-    assert [m.label for m in at.metric] == [
-        "Companies", "Promises tracked", "Checked so far", "Delivered",
-    ]  # fmt: skip
-    assert at.metric[2].value == "1"
+    text = page_text(at)
+    assert "SayDo" in text and "ABC Industries" in text
+    assert "Weak track record" in text  # one missed promise -> 33
+    assert '<span class="sd-sr">1</span>' in text  # companies tracked
 
 
-def test_company_view_shows_said_and_did(app):
+def test_view_promises_button_opens_the_company(app):
+    at = app.run()
+    at.button(key="open_ABC").click().run()
+    assert not at.exception
+    assert at.session_state["view"] == "Company"
+    text = page_text(at)
+    assert "sd-head-name" in text and "ABC Industries" in text
+    assert "Said" in text and "Did" in text
+    assert "EBITDA margins to reach 20%" in text
+
+
+def test_text_from_the_database_is_escaped(app, seeded):
+    seeded.db.promises.update_many({}, {"$set": {"speaker": "<script>x</script>"}})
     app.session_state["view"] = "Company"
     at = app.run()
-    assert not at.exception
-    assert at.header[0].value == "ABC Industries"
-    assert at.metric[0].value == "33"  # credibility of ABC: one missed promise
-    text = " ".join(m.value for m in at.markdown)
-    assert "Missed" in text and "**:material/fact_check: Did**" in text
-    assert "EBITDA margins to reach 20%" in text
+    text = page_text(at)
+    assert "<script>" not in text and "&lt;script&gt;" in text
 
 
 def test_status_filter(app):
     app.session_state["view"] = "Company"
     at = app.run()
-    open_only = ["open"]
-    at.button_group[1].set_value(open_only).run()  # [0] is the view switcher
-    text = " ".join(m.value for m in at.markdown)
-    assert "Missed" not in text and "Open" in text
+    at.button_group[1].set_value(["open"]).run()  # [0] is the view switcher
+    text = page_text(at)
+    assert "EBITDA margins to reach 20%" not in text  # the missed promise is hidden
 
 
 def test_ask_view_offers_suggestions(app):

@@ -1,6 +1,13 @@
 [theme]
-primaryColor = "#0f766e"
-borderRadius = "medium"
+base = "light"
+primaryColor = "#4F46E5"
+backgroundColor = "#F6F7FB"
+secondaryBackgroundColor = "#ECEEF5"
+textColor = "#0F172A"
+linkColor = "#4338CA"
+borderColor = "#E3E6EE"
+baseRadius = "0.75rem"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
 
 [client]
 toolbarMode = "viewer"

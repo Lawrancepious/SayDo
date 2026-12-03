@@ -7,7 +7,7 @@ pydantic>=2.6
 pydantic-settings>=2.2
 fastapi>=0.110
 uvicorn>=0.29
-streamlit>=1.46
+streamlit==1.68.0  # pinned: the UI and its CSS were tested on this version
 pypdf>=4.0
 httpx>=0.27
 pyyaml>=6.0
