@@ -1,0 +1,41 @@
+# Companies SayDo tracks.
+#
+#   symbol     NSE symbol, used as the company's id everywhere in SayDo
+#   bse_code   optional; enables automatic discovery of new transcripts and results
+#              from BSE corporate announcements
+#   documents  optional; filings to ingest by hand (an http(s) URL or a local PDF path).
+#              Use this for anything discovery misses, and for labelled eval transcripts.
+#              `quarter` is the quarter the document reports on.
+#
+# Example of a hand-listed document:
+#
+#   documents:
+#     - kind: transcript        # or: results
+#       quarter: Q1 FY26
+#       url: https://www.bseindia.com/xml-data/corpfiling/AttachLive/<file>.pdf
+
+companies:
+  - symbol: RELIANCE
+    name: Reliance Industries
+    sector: Energy & Conglomerate
+    bse_code: "500325"
+
+  - symbol: TCS
+    name: Tata Consultancy Services
+    sector: IT Services
+    bse_code: "532540"
+
+  - symbol: INFY
+    name: Infosys
+    sector: IT Services
+    bse_code: "500209"
+
+  - symbol: HDFCBANK
+    name: HDFC Bank
+    sector: Banking
+    bse_code: "500180"
+
+  - symbol: ASIANPAINT
+    name: Asian Paints
+    sector: Consumer Goods
+    bse_code: "500820"

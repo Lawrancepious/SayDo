@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "saydo"
+version = "0.1.0"
+description = "Tracks what management promises on earnings calls and checks what they deliver."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Lawrance Pious A" }]
+dependencies = [
+    "langgraph>=0.2",
+    "google-genai>=1.0",
+    "pymongo>=4.6",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "streamlit>=1.46",
+    "pypdf>=4.0",
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+    "fonttools>=4.40",  # lets pypdf read text set in CFF fonts
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mongomock>=4.1"]
+
+[project.scripts]
+saydo = "core.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["core*", "agents*", "ingest*", "api*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
