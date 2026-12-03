@@ -1,0 +1,10 @@
+[theme]
+primaryColor = "#0f766e"
+borderRadius = "medium"
+
+[client]
+toolbarMode = "viewer"
+showErrorDetails = "none"
+
+[server]
+headless = true
