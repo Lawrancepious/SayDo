@@ -50,12 +50,37 @@ def test_text_from_the_database_is_escaped(app, seeded):
     assert "<script>" not in text and "&lt;script&gt;" in text
 
 
+def promise_cards(at) -> str:
+    return " ".join(m.value for m in at.markdown if "sd-promise" in m.value)
+
+
 def test_status_filter(app):
     app.session_state["view"] = "Company"
     at = app.run()
+    assert "EBITDA margins to reach 20%" in promise_cards(at)
     at.button_group[1].set_value(["open"]).run()  # [0] is the view switcher
-    text = page_text(at)
-    assert "EBITDA margins to reach 20%" not in text  # the missed promise is hidden
+    assert "EBITDA margins to reach 20%" not in promise_cards(at)  # the missed one is hidden
+
+
+def test_hero_shows_real_quotes_escaped(app, seeded):
+    seeded.db.promises.update_many({}, {"$set": {"speaker": "<b>CEO</b>"}})
+    at = app.run()
+    hero = next(m.value for m in at.markdown if m.value.startswith('<div class="sd sd-hero'))
+    assert "ABC Industries" in hero and "&lt;b&gt;CEO&lt;/b&gt;" in hero
+
+
+def test_score_trend_is_a_chart_with_a_text_fallback(app, seeded):
+    trend = [
+        {"quarter": "Q1 FY25", "score": 50.0, "resolved": 1},
+        {"quarter": '<i>"Q2"</i>', "score": 66.6, "resolved": 2},
+    ]
+    seeded.db.scores.update_one({"_id": "ABC"}, {"$set": {"trend": trend}})
+    app.session_state["view"] = "Company"
+    at = app.run()
+    assert not at.exception
+    chart = next(m.value for m in at.markdown if 'sd-chart" data-chart' in m.value)
+    assert "Q1 FY25 <b>50</b>" in chart  # readable before / without the chart script
+    assert "<i>" not in chart and "&lt;i&gt;" in chart  # in the attribute and the fallback
 
 
 def test_ask_view_offers_suggestions(app):
@@ -63,3 +88,12 @@ def test_ask_view_offers_suggestions(app):
     at = app.run()
     assert not at.exception
     assert any("missed" in b.label for b in at.button)
+
+
+def test_effects_script_survives_streamlits_sanitiser():
+    """DOMPurify removes a <script> whose text has '<' before a letter, '/' or '!'."""
+    import re
+    from pathlib import Path
+
+    js = (Path(__file__).parents[1] / "ui" / "effects.js").read_text(encoding="utf-8")
+    assert not re.search(r"<[/\w!]", js)

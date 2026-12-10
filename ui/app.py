@@ -8,14 +8,15 @@ goes through ``esc`` before it is put into HTML.
 """
 
 import html
+import json
 import logging
 import os
 import sys
+from itertools import chain, zip_longest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import pandas as pd  # noqa: E402  (streamlit ships with pandas)
 import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="SayDo · Do leaders keep their promises?", page_icon="🎯",
@@ -36,6 +37,7 @@ from core.periods import Quarter, parse_quarter  # noqa: E402
 
 log = logging.getLogger("saydo.ui")
 CSS = (Path(__file__).parent / "styles.css").read_text(encoding="utf-8")
+EFFECTS_JS = (Path(__file__).parent / "effects.js").read_text(encoding="utf-8")
 
 # Display status -> (label, symbol, mark colour, badge background, badge text colour).
 # Mark colours are the reference status palette; badge text uses darker inks for contrast.
@@ -236,19 +238,66 @@ def _quarter_key(text: str) -> tuple[int, int]:
 # --------------------------------------------------------------------------- views
 
 
-def hero() -> None:
+def short(text: str, limit: int = 130) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def hero_quotes(rows: list[dict], limit: int = 10) -> list[tuple[str, str, str]]:
+    """(quote, speaker, company) for the hero's quote wall, taking turns across companies."""
+    try:
+        per_company = [
+            [(r["promise"]["quote"], r["promise"]["speaker"], c["name"])
+             for r in load_company(c["symbol"])[1]]
+            for c in rows[:6]
+        ]  # fmt: skip
+    except Exception:
+        log.exception("hero quotes unavailable")
+        return []
+    turns = chain.from_iterable(zip_longest(*per_company))
+    return [q for q in turns if q][:limit]
+
+
+def hero(quotes: list[tuple[str, str, str]]) -> None:
+    """The quote wall is drawn twice: faint, and lit inside the flashlight (effects.js)."""
+    wall = "".join(
+        f"<p>&ldquo;{esc(short(q))}&rdquo;<cite>{esc(who)}, {esc(company)}</cite></p>"
+        for q, who, company in quotes
+    )
     show(
         '<div class="sd sd-hero">',
-        f'<div class="sd-brand"><div class="sd-logo">{icon("logo", 26, "#fff")}</div>',
-        '<div class="sd-title">SayDo</div></div>',
-        '<div class="sd-tagline"><b>Do company leaders keep their promises?</b> Promises from '
-        "earnings calls, quoted word for word and checked against the results that followed."
-        "</div>",
+        f'<div class="sd-wall" aria-hidden="true">{wall}</div>',
+        f'<div class="sd-wall sd-wall-lit" aria-hidden="true">{wall}</div>',
+        '<div class="sd-hero-body">',
+        f'<div class="sd-brand"><div class="sd-logo">{icon("logo", 20, "#fff")}</div>SayDo</div>',
+        '<div class="sd-title" role="heading" aria-level="1">'
+        "Do company leaders keep their promises?</div>",
+        '<div class="sd-tagline">Promises from earnings calls, quoted word for word and '
+        "checked against the results that followed.</div>",
         '<div class="sd-chips"><span class="sd-chip-h"><span class="sd-live"></span>'
         "Updated daily from BSE filings</span>",
         '<span class="sd-chip-h">Every quote checked against the source</span>',
         '<span class="sd-chip-h">Verdicts cite their evidence</span></div>',
-        "</div>",
+        "</div></div>",
+    )
+
+
+def effects() -> None:
+    """Pointer effects and charts (ui/effects.js). Static code only: never put data in it."""
+    st.html(f'<span class="sd-fx" hidden></span><script>{EFFECTS_JS}</script>',
+            unsafe_allow_javascript=True)  # fmt: skip
+
+
+def trend_chart(trend: list[dict]) -> None:
+    """Score over time, drawn by ECharts; the plain-text row is shown until (or if not) it draws."""
+    data = {"q": [str(t["quarter"]) for t in trend], "s": [round(t["score"]) for t in trend]}
+    fallback = "".join(
+        f"<span>{esc(q)} <b>{n}</b></span>" for q, n in zip(data["q"], data["s"], strict=True)
+    )
+    show(
+        f'<div class="sd sd-card sd-chart" data-chart="{esc(json.dumps(data))}">',
+        '<div class="sd-chart-canvas" role="img" aria-label="Credibility score by deadline '
+        f'quarter"></div><div class="sd-chart-fallback">{fallback}</div></div>',
     )
 
 
@@ -419,9 +468,7 @@ def view_company(rows: list[dict]) -> None:
         )
         if len(score["trend"]) > 1:
             section("Score over time", "by the quarter promises fell due")
-            trend = pd.DataFrame(score["trend"]).set_index("quarter")[["score"]]
-            st.line_chart(trend, y_label="Credibility", x_label="Deadline quarter", height=220,
-                          color="#4F46E5")  # fmt: skip
+            trend_chart(score["trend"])
     else:
         show(f'<div class="sd sd-head-name">{esc(company["name"])}</div>')
 
@@ -525,18 +572,21 @@ def view_ask(rows: list[dict]) -> None:
 # --------------------------------------------------------------------------- layout
 
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
-hero()
+try:
+    leaderboard_rows = load_leaderboard()
+except Exception:
+    log.exception("database unavailable")
+    leaderboard_rows = None
+hero(hero_quotes(leaderboard_rows or []))
+effects()
 
 st.session_state.setdefault("view", VIEWS[0])  # set here, not via default=, so a
 st.segmented_control(  # button can switch views from its callback
     "View", VIEWS, key="view", label_visibility="collapsed"
 )
 
-try:
-    leaderboard_rows = load_leaderboard()
-except Exception:
-    log.exception("database unavailable")
-    st.error("SayDo can't reach its database right now. Please try again in a few minutes.")
+if leaderboard_rows is None:
+    st.error("SayDo can't reach its database right now. Try again in a few minutes.")
     st.stop()
 
 view = st.session_state.get("view") or VIEWS[0]

@@ -15,7 +15,9 @@
 
 [data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] { max-width: 1180px; }
 [data-testid="stMainBlockContainer"] { padding-top: 1.25rem; }
-[data-testid="stHeader"] { background: transparent; }
+[data-testid="stHeader"] { background: transparent; pointer-events: none; }
+[data-testid="stHeader"] > * { pointer-events: auto; }
+[data-testid="stElementContainer"]:has(.sd-fx) { display: none; }
 
 .sd { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--sd-ink); }
 .sd a { color: var(--sd-primary); font-weight: 600; text-decoration: none; }
@@ -25,9 +27,7 @@
 /* ------------------------------------------------------------------ motion */
 @property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
 @property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
-@keyframes sd-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes sd-gradient { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-@keyframes sd-float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-28px, 18px); } }
+@keyframes sd-up { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: none; } }
 @keyframes sd-count { from { --n: 0; } }
 @keyframes sd-fill { from { --p: 0; } }
 @keyframes sd-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -35,47 +35,63 @@
 
 .sd-anim { animation: sd-up .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
 
-/* ------------------------------------------------------------------ hero */
+/* ------------------------------------------------------------------ hero
+   A flashlight over a wall of real quotes. --x/--y (set by effects.js) place the light;
+   the defaults below are the still image for reduced motion, slow phones and no JS. */
 .sd-hero {
-  position: relative; overflow: hidden; border-radius: 22px; padding: 28px 32px 24px; margin-bottom: 14px; color: #fff;
-  background: linear-gradient(120deg, #0f172a, #1e1b4b 35%, #3730a3 70%, #6d28d9);
-  background-size: 220% 220%;
-  animation: sd-gradient 16s ease infinite, sd-up .6s ease both;
+  --x: 74%; --y: 42%;
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 26px 34px 26px;
+  margin-bottom: 14px; color: #fff;
+  background: radial-gradient(120% 150% at 100% 0%, #3730a3 0%, #1e1b4b 46%, #0f172a 82%);
   box-shadow: 0 24px 48px -28px rgba(49, 46, 129, .7);
+  animation: sd-up .6s ease both;
 }
-.sd-hero::before, .sd-hero::after {
-  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
-  animation: sd-float 10s ease-in-out infinite;
+.sd-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(240px circle at var(--x) var(--y), rgba(129, 140, 248, .34),
+    rgba(34, 211, 238, .07) 50%, transparent 72%);
 }
-.sd-hero::before { width: 320px; height: 320px; right: -80px; top: -150px;
-  background: radial-gradient(circle, rgba(129, 140, 248, .55), transparent 70%); }
-.sd-hero::after { width: 220px; height: 220px; right: 22%; bottom: -140px; animation-delay: -5s;
-  background: radial-gradient(circle, rgba(34, 211, 238, .35), transparent 70%); }
-.sd-brand { position: relative; display: flex; align-items: center; gap: 14px; }
+.sd-wall {
+  position: absolute; inset: 0 0 64px; z-index: -1; padding: 24px 30px 0 52%; overflow: hidden; pointer-events: none;
+  columns: 2 210px; column-gap: 30px; font-size: .8rem; line-height: 1.5; color: rgba(255, 255, 255, .11);
+}
+.sd-wall p { margin: 0 0 14px; break-inside: avoid; }
+.sd-wall cite { display: block; margin-top: 3px; font-size: .72rem; font-style: normal; }
+.sd-wall-lit {
+  color: #e0e7ff;
+  -webkit-mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 25%, transparent 100%);
+  mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 25%, transparent 100%);
+}
+.sd-wall-lit cite { color: #a5b4fc; }
+.sd-hero-body { position: relative; }
+.sd-title, .sd-tagline { max-width: min(560px, 48%); }
+.sd-brand { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; }
 .sd-logo {
-  width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; flex: none;
-  background: linear-gradient(135deg, #818cf8, #22d3ee); box-shadow: 0 10px 24px -10px rgba(34, 211, 238, .8);
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(135deg, #818cf8, #22d3ee); box-shadow: 0 8px 20px -8px rgba(34, 211, 238, .8);
 }
-.sd-title { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
-.sd-tagline { position: relative; margin-top: 12px; font-size: 1.02rem; color: rgba(255, 255, 255, .85); max-width: 640px; }
-.sd-tagline b { color: #fff; }
-.sd-chips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.sd-title { margin-top: 18px; font-size: clamp(1.75rem, 3.1vw, 2.45rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.08; }
+.sd-tagline { margin-top: 12px; font-size: .98rem; line-height: 1.5; color: rgba(255, 255, 255, .78); }
+.sd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .sd-chip-h {
   font-size: .76rem; padding: 5px 11px; border-radius: 999px; color: rgba(255, 255, 255, .92);
-  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, .45); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(6px);
 }
 .sd-live { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px;
   background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, .25); animation: sd-pulse 1.8s infinite; }
+
+/* ------------------------------------------------------------------ view switcher: liquid glass */
+.st-key-view {
+  position: sticky; top: .6rem; z-index: 60; width: fit-content !important; padding: 5px; border-radius: 16px;
+  background: rgba(255, 255, 255, .58); border: 1px solid rgba(255, 255, 255, .75);
+  -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: 0 10px 28px -14px rgba(15, 23, 42, .35), inset 0 1px 0 rgba(255, 255, 255, .9);
+}
 
 /* ------------------------------------------------------------------ cards */
 .sd-card {
   background: #fff; border: 1px solid var(--sd-line); border-radius: 16px; padding: 18px 20px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px -22px rgba(15, 23, 42, .35);
-  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
-}
-.sd-card:hover {
-  transform: translateY(-3px); border-color: #c7cbf5;
-  box-shadow: 0 2px 4px rgba(15, 23, 42, .05), 0 20px 40px -24px rgba(49, 46, 129, .45);
 }
 .sd-section { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 12px; font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; }
 .sd-section small { font-size: .84rem; font-weight: 500; color: var(--sd-muted); }
@@ -115,8 +131,23 @@
 .sd-pill { padding: 4px 10px; border-radius: 999px; font-size: .75rem; font-weight: 500; color: #475569; background: #f1f3f7; }
 .sd-rank { padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; color: var(--sd-primary); background: var(--sd-primary-soft); }
 
-/* Company cards (leaderboard) */
-.sd-co { display: flex; flex-direction: column; gap: 14px; }
+/* Company cards (leaderboard): tilt + spotlight under the cursor (effects.js), click to open */
+.sd-co {
+  position: relative; display: flex; flex-direction: column; gap: 14px;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .18s ease-out, box-shadow .25s ease, border-color .25s ease;
+}
+.sd-co::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(99, 102, 241, .11), transparent 65%);
+  transition: opacity .25s ease;
+}
+.sd-co.sd-click { cursor: pointer; }
+.sd-co.sd-click:hover {
+  border-color: #c7cbf5;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, .05), 0 22px 40px -24px rgba(49, 46, 129, .5);
+}
+.sd-co.sd-click:hover::after { opacity: 1; }
 .sd-co-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .sd-co-name { margin-top: 9px; font-size: 1.05rem; font-weight: 700; }
 .sd-co-meta { font-size: .8rem; color: var(--sd-muted); }
@@ -144,6 +175,14 @@
   vertical-align: 1px; background: var(--sd-track); }
 .sd-conf span { display: block; height: 100%; background: var(--sd-primary); }
 
+/* Score trend (ECharts via effects.js; the text row shows until the chart draws) */
+.sd-chart { padding: 10px 12px 4px; }
+.sd-chart-canvas { height: 0; }
+.sd-chart-on .sd-chart-canvas { height: 240px; }
+.sd-chart-on .sd-chart-fallback { display: none; }
+.sd-chart-fallback { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 4px 10px; font-size: .82rem; color: var(--sd-muted); }
+.sd-chart-fallback b { color: var(--sd-ink); }
+
 /* How it works */
 .sd-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .sd-step-n { width: 30px; height: 30px; margin-bottom: 10px; border-radius: 9px; display: grid; place-items: center;
@@ -158,10 +197,15 @@
 .sd-foot { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--sd-line); text-align: center; font-size: .78rem; color: var(--sd-faint); }
 
 @media (max-width: 820px) {
+  .sd-hero { padding: 22px 22px 22px; }
+  .sd-title, .sd-tagline { max-width: none; }
+  .sd-wall { display: none; }  /* too narrow to sit beside the headline */
   .sd-kpis, .sd-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sd-grid { grid-template-columns: 1fr; }
   .sd-head { flex-direction: column-reverse; align-items: flex-start; }
 }
+/* Still image: reduced motion, or data saver / low-end phone (class set by effects.js) */
 @media (prefers-reduced-motion: reduce) {
-  .sd, .sd *, .sd-anim, .sd-hero, .sd-hero::before, .sd-hero::after { animation: none !important; transition: none !important; }
+  .sd, .sd *, .sd *::before, .sd *::after { animation: none !important; transition: none !important; }
 }
+.sd-still .sd, .sd-still .sd *, .sd-still .sd *::before, .sd-still .sd *::after { animation: none !important; transition: none !important; }

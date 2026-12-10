@@ -25,3 +25,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Browser-test screenshots
+.playwright-mcp/
